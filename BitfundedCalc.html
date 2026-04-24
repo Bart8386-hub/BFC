@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="CryptoCalc">
+<meta name="theme-color" content="#050d1a">
+<link rel="manifest" href="manifest.json">
+<title>CryptoCalc</title>
+<style>
+:root{--bg:#050d1a;--surface:#0b1628;--surf2:#0f1e35;--border:#162840;--text:#e2eaf6;--muted:#4d6a8a;--green:#00e5a0;--red:#ff4560;--yellow:#ffc82b;--blue:#3b9eff;--accent:#4e8fef;--purple:#7c5ff5}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[type=number]{-moz-appearance:textfield}
+
+/* ── layout ── */
+.app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
+.hdr{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top,0px));text-align:center;flex-shrink:0}
+.hdr h1{font-size:17px;font-weight:700;letter-spacing:-.2px}
+.main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pane{display:none;padding:14px 16px 28px}
+.pane.on{display:block}
+.tabbar{display:flex;background:var(--surface);border-top:1px solid var(--border);flex-shrink:0;padding-bottom:env(safe-area-inset-bottom,0px)}
+.tbb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 6px;border:none;background:none;color:var(--muted);font-size:10px;font-weight:600;letter-spacing:.2px;font-family:inherit;cursor:pointer;transition:color .15s}
+.tbb.on{color:var(--accent)}
+.tbb svg{width:22px;height:22px;fill:currentColor}
+
+/* ── card ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;margin-bottom:12px}
+
+/* ── section header ── */
+.sh{display:flex;align-items:center;gap:8px;margin-bottom:12px;padding-top:4px}
+.sh::after{content:'';flex:1;height:1px;background:var(--border)}
+.sh span{font-size:10px;font-weight:900;color:var(--accent);text-transform:uppercase;letter-spacing:.8px;white-space:nowrap}
+
+/* ── labels ── */
+.lbl{display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.lbl.bl{color:var(--accent)} .lbl.rd{color:var(--red)} .lbl.gr{color:var(--green)}
+
+/* ── input ── */
+.inp{width:100%;background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font-size:16px;font-weight:700;font-family:inherit;outline:none;-webkit-appearance:none;transition:border-color .2s}
+.inp::placeholder{color:var(--muted);font-weight:500;font-size:14px}
+.inp:focus{border-color:var(--accent)}
+.inp.vr{border-color:rgba(255,69,96,.55)} .inp.vg{border-color:rgba(0,229,160,.55)} .inp.vb{border-color:rgba(78,143,239,.55)}
+
+/* ── segmented ── */
+.seg{display:flex;gap:3px;background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:3px}
+.seg button{flex:1;padding:8px 4px;border:none;border-radius:8px;background:transparent;color:var(--muted);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;transition:all .2s}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+
+/* ── custom dropdown ── */
+.dd{position:relative}
+.dd-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--surf2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;color:var(--text);font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;text-align:left}
+.dd-arrow{color:var(--muted);font-size:12px;flex-shrink:0;transition:transform .2s;display:inline-block}
+.dd.open .dd-arrow{transform:rotate(180deg)}
+.dd-menu{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surf2);border:1px solid var(--border);border-radius:12px;overflow:hidden;z-index:999;box-shadow:0 8px 24px rgba(0,0,0,.6);display:none}
+.dd.open .dd-menu{display:block}
+.dd-opt{width:100%;padding:12px 14px;background:none;border:none;border-bottom:1px solid var(--border);color:var(--text);font-size:14px;font-weight:600;font-family:inherit;cursor:pointer;text-align:left;display:block;transition:background .1s}
+.dd-opt:last-child{border-bottom:none}
+.dd-opt:active{background:rgba(78,143,239,.1)}
+.dd-opt.sel{color:var(--accent)}
+
+/* ── grids ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.g2s{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* ── leverage buttons ── */
+.levrow{display:flex;gap:8px}
+.levbtn{flex:1;padding:10px 4px;border:1px solid var(--border);border-radius:10px;background:var(--surf2);color:var(--muted);font-size:14px;font-weight:900;font-family:inherit;cursor:pointer;transition:all .15s}
+.levbtn.on{background:linear-gradient(135deg,var(--accent),var(--purple));color:#fff;border-color:transparent}
+
+/* ── stat box ── */
+.sb{background:var(--surf2);border:1px solid var(--border);border-radius:12px;padding:10px}
+.sb-l{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.sb-v{font-size:15px;font-weight:900;color:var(--text);line-height:1.1}
+.sb-s{font-size:10px;color:var(--muted);margin-top:3px}
+
+/* ── alert ── */
+.alert{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;font-size:12px;font-weight:600;margin-bottom:10px}
+.alert.y{background:rgba(255,200,43,.1);border:1px solid rgba(255,200,43,.3);color:var(--yellow)}
+.alert.r{background:rgba(255,69,96,.1);border:1px solid rgba(255,69,96,.35);color:var(--red)}
+
+/* ── progress ── */
+.prog+.prog{margin-top:12px}
+.prog-hd{display:flex;justify-content:space-between;margin-bottom:5px}
+.prog-l{font-size:11px;font-weight:600;color:var(--muted)}
+.prog-v{font-size:11px;font-weight:700}
+.prog-tr{height:8px;background:var(--border);border-radius:4px;overflow:hidden}
+.prog-fi{height:100%;border-radius:4px;width:0%;transition:width .4s ease}
+
+/* ── direction buttons ── */
+.dirrow{display:flex;gap:8px}
+.dirbtn{flex:1;padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--surf2);color:var(--muted);font-size:15px;font-weight:900;font-family:inherit;cursor:pointer;transition:all .15s}
+.dirbtn.long.on{background:rgba(0,229,160,.15);color:var(--green);border:2px solid rgba(0,229,160,.5)}
+.dirbtn.short.on{background:rgba(255,69,96,.15);color:var(--red);border:2px solid rgba(255,69,96,.5)}
+
+/* ── hr ── */
+hr{border:none;border-top:1px solid var(--border);margin:12px 0}
+
+/* ── result boxes ── */
+.rbrow{display:flex;gap:8px}
+.rb{flex:1;padding:10px;border-radius:12px}
+.rb-l{font-size:9px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.rb-v{font-size:18px;font-weight:900;line-height:1.1}
+.rb-s{font-size:10px;color:var(--muted);margin-top:3px}
+
+/* ── pnl boxes ── */
+.pnlrow{display:flex;gap:8px;margin-bottom:12px}
+.pnlbox{flex:1;padding:14px;border-radius:14px}
+.pnl-l{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.pnl-v{font-size:26px;font-weight:900;line-height:1}
+.pnl-s{font-size:11px;color:var(--muted);margin-top:4px}
+
+/* ── bar ── */
+.barwrap{margin-bottom:12px}
+.bar{display:flex;height:10px;border-radius:5px;overflow:hidden;margin-bottom:4px}
+.bar-r{background:var(--red);flex:.5;transition:flex .4s ease}
+.bar-g{background:var(--green);flex:.5;transition:flex .4s ease}
+.bar-lb{display:flex;justify-content:space-between}
+.bar-lb span{font-size:10px;font-weight:700}
+
+/* ── info boxes ── */
+.ibrow{display:flex;gap:8px}
+.ib{flex:1;padding:12px;border-radius:12px}
+.ib-l{font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.ib-v{font-size:18px;font-weight:900}
+.ib-s{font-size:10px;color:var(--muted);margin-top:4px}
+
+/* ── pos row ── */
+.posrow{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;margin-top:10px;background:rgba(78,143,239,.07);border:1px solid rgba(78,143,239,.2);border-radius:10px}
+.pos-l{font-size:11px;font-weight:600;color:var(--muted)}
+.pos-v{font-size:15px;font-weight:900;color:var(--accent)}
+
+/* ── warning card ── */
+.warncard{background:rgba(255,69,96,.1);border:1px solid rgba(255,69,96,.35);border-radius:14px;padding:14px;margin-bottom:12px}
+.warncard p{font-size:13px;font-weight:600;color:var(--red);line-height:1.5}
+.warncard p+p{margin-top:4px}
+
+/* ── placeholder ── */
+.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:40px 24px;background:var(--surface);border:1px solid var(--border);border-radius:18px;text-align:center}
+.ph-i{font-size:38px;color:var(--muted)}
+.ph-t{font-size:14px;color:var(--muted);line-height:1.5}
+
+/* ── utils ── */
+.hidden{display:none!important}
+.mt8{margin-top:8px} .mt12{margin-top:12px} .mb8{margin-bottom:8px} .mb12{margin-bottom:12px}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- header -->
+<header class="hdr"><h1 id="ttl">BitFunded Calculator</h1></header>
+
+<!-- main -->
+<main class="main">
+
+<!-- ══════════════════════ BITFUNDED PANE ══════════════════════ -->
+<div id="bf" class="pane on">
+
+  <!-- selectors -->
+  <div class="card">
+    <div class="mb8">
+      <span class="lbl">Challenge</span>
+      <div class="seg" id="planseg">
+        <button onclick="setPlan(0)">One Step</button>
+        <button class="on" onclick="setPlan(1)">Two Step</button>
+      </div>
+    </div>
+    <div class="g2">
+      <div>
+        <span class="lbl">Stage</span>
+        <div class="dd" id="dd-st">
+          <button class="dd-btn" onclick="togDd('dd-st')">
+            <span id="st-lbl">Stage 1</span><span class="dd-arrow">▾</span>
+          </button>
+          <div class="dd-menu" id="dd-st-m"></div>
+        </div>
+      </div>
+      <div>
+        <span class="lbl">Account Size</span>
+        <div class="dd" id="dd-ac">
+          <button class="dd-btn" onclick="togDd('dd-ac')">
+            <span id="ac-lbl">$10,000</span><span class="dd-arrow">▾</span>
+          </button>
+          <div class="dd-menu" id="dd-ac-m"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- rules -->
+  <div class="card">
+    <div class="sh"><span>Challenge Rules</span></div>
+    <div class="g3 mb8">
+      <div class="sb"><div class="sb-l">Profit Target</div><div class="sb-v" id="r-pt" style="color:var(--green)">—</div><div class="sb-s" id="r-pts"></div></div>
+      <div class="sb"><div class="sb-l">Max Drawdown</div><div class="sb-v" id="r-dd" style="color:var(--red)">—</div><div class="sb-s" id="r-dds"></div></div>
+      <div class="sb"><div class="sb-l">Daily Limit</div><div class="sb-v" id="r-dl" style="color:var(--yellow)">—</div><div class="sb-s" id="r-dls"></div></div>
+    </div>
+    <div class="g3">
+      <div class="sb"><div class="sb-l">Min Balance</div><div class="sb-v" id="r-mb">—</div><div class="sb-s">floor</div></div>
+      <div class="sb"><div class="sb-l">Min Days</div><div class="sb-v" id="r-md">—</div></div>
+      <div class="sb"><div class="sb-l">Payout</div><div class="sb-v" id="r-pay" style="color:var(--blue)">—</div><div class="sb-s" id="r-pays"></div></div>
+    </div>
+  </div>
+
+  <!-- inputs -->
+  <div class="card">
+    <div class="sh"><span>Your Inputs</span></div>
+    <div class="g2 mb12">
+      <div><span class="lbl">Current Balance ($)</span><input class="inp" id="bf-bal" type="number" inputmode="decimal" placeholder="10000" oninput="bfCalc()"></div>
+      <div><span class="lbl">Today's P&amp;L ($)</span><input class="inp" id="bf-pnl" type="number" inputmode="decimal" placeholder="0" oninput="bfCalc()"></div>
+      <div><span class="lbl">Max Risk / Trade (%)</span><input class="inp" id="bf-rsk" type="number" inputmode="decimal" placeholder="0.25" oninput="bfCalc()"></div>
+      <div><span class="lbl">SL on Chart (%)</span><input class="inp" id="bf-sl" type="number" inputmode="decimal" placeholder="7" oninput="bfCalc()"></div>
+    </div>
+    <span class="lbl">Leverage</span>
+    <div class="levrow">
+      <button class="levbtn" data-l="1" onclick="setLBf(1)">1×</button>
+      <button class="levbtn" data-l="2" onclick="setLBf(2)">2×</button>
+      <button class="levbtn" data-l="3" onclick="setLBf(3)">3×</button>
+      <button class="levbtn" data-l="4" onclick="setLBf(4)">4×</button>
+      <button class="levbtn" data-l="5" onclick="setLBf(5)">5×</button>
+    </div>
+  </div>
+
+  <!-- position size -->
+  <div class="card">
+    <div class="sh"><span>Position Size</span></div>
+    <div id="al-day" class="alert y hidden"><span>⚠️</span> Risk capped by daily budget</div>
+    <div id="al-dd"  class="alert r hidden"><span>⚠️</span> Risk capped by max drawdown buffer</div>
+    <div class="g2s">
+      <div class="sb"><div class="sb-l">Risk / Trade ($)</div><div class="sb-v" id="o-rsk" style="color:var(--green)">—</div></div>
+      <div class="sb"><div class="sb-l">Margin ($)</div><div class="sb-v" id="o-mar" style="color:var(--blue)">—</div></div>
+      <div class="sb"><div class="sb-l">Position Size ($)</div><div class="sb-v" id="o-pos">—</div></div>
+      <div class="sb"><div class="sb-l">Fee ($)</div><div class="sb-v" id="o-fee" style="color:var(--muted)">—</div></div>
+      <div class="sb"><div class="sb-l">SL excl. Fees ($)</div><div class="sb-v" id="o-sle" style="color:var(--yellow)">—</div></div>
+      <div class="sb"><div class="sb-l">SL incl. Fees ($)</div><div class="sb-v" id="o-sli">—</div></div>
+      <div class="sb"><div class="sb-l">Max Trades Today</div><div class="sb-v" id="o-trd" style="color:var(--yellow)">—</div></div>
+      <div class="sb"><div class="sb-l">Trades to DD Breach</div><div class="sb-v" id="o-tdd" style="color:var(--red)">—</div></div>
+    </div>
+  </div>
+
+  <!-- status -->
+  <div class="card">
+    <div class="sh"><span>Status</span></div>
+    <div class="prog"><div class="prog-hd"><span class="prog-l">Progress to Target</span><span class="prog-v" id="pv1" style="color:var(--green)">0%</span></div><div class="prog-tr"><div class="prog-fi" id="pf1" style="background:var(--green)"></div></div></div>
+    <div class="prog"><div class="prog-hd"><span class="prog-l">Daily Budget Used</span><span class="prog-v" id="pv2" style="color:var(--yellow)">0%</span></div><div class="prog-tr"><div class="prog-fi" id="pf2" style="background:var(--yellow)"></div></div></div>
+    <div class="prog"><div class="prog-hd"><span class="prog-l">Max DD Buffer</span><span class="prog-v" id="pv3" style="color:var(--accent)">—</span></div><div class="prog-tr"><div class="prog-fi" id="pf3" style="background:var(--accent)"></div></div></div>
+    <div class="prog"><div class="prog-hd"><span class="prog-l">Daily Budget Left</span><span class="prog-v" id="pv4" style="color:var(--blue)">—</span></div><div class="prog-tr"><div class="prog-fi" id="pf4" style="background:var(--blue)"></div></div></div>
+  </div>
+
+</div><!-- /bf -->
+
+<!-- ══════════════════════ TRADE PANE ══════════════════════ -->
+<div id="tr" class="pane">
+
+  <!-- inputs -->
+  <div class="card">
+    <div class="dirrow mb12">
+      <button id="btn-lo" class="dirbtn long on"  onclick="setDir('long')">▲  LONG</button>
+      <button id="btn-sh" class="dirbtn short"    onclick="setDir('short')">▼  SHORT</button>
+    </div>
+    <div class="g3 mb12">
+      <div><span class="lbl bl">Entry Price</span><input class="inp" id="tr-en" type="number" inputmode="decimal" placeholder="—" oninput="trCalc()"></div>
+      <div><span class="lbl rd">Stop Loss</span><input class="inp" id="tr-sl" type="number" inputmode="decimal" placeholder="—" oninput="trCalc()"></div>
+      <div><span class="lbl gr">Take Profit</span><input class="inp" id="tr-tp" type="number" inputmode="decimal" placeholder="—" oninput="trCalc()"></div>
+    </div>
+    <hr>
+    <div class="g2">
+      <div><span class="lbl">Margin ($)</span><input class="inp" id="tr-mg" type="number" inputmode="decimal" placeholder="z.B. 500" oninput="trCalc()"></div>
+      <div>
+        <span class="lbl">Leverage</span>
+        <div class="dd" id="dd-lv">
+          <button class="dd-btn" onclick="togDd('dd-lv')">
+            <span id="lv-lbl">1×</span><span class="dd-arrow">▾</span>
+          </button>
+          <div class="dd-menu" id="dd-lv-m">
+            <button class="dd-opt sel" onclick="setLTr(1)">1×</button>
+            <button class="dd-opt"     onclick="setLTr(2)">2×</button>
+            <button class="dd-opt"     onclick="setLTr(3)">3×</button>
+            <button class="dd-opt"     onclick="setLTr(4)">4×</button>
+            <button class="dd-opt"     onclick="setLTr(5)">5×</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="tr-posrow" class="posrow hidden">
+      <span class="pos-l">Position Size</span><span class="pos-v" id="tr-posv">—</span>
+    </div>
+  </div>
+
+  <div id="tr-warn" class="warncard hidden"></div>
+
+  <!-- distances -->
+  <div id="tr-dist" class="card hidden">
+    <div class="sh"><span>Distances &amp; Risk/Reward</span></div>
+    <div class="rbrow">
+      <div class="rb" style="background:rgba(255,69,96,.08);border:1px solid rgba(255,69,96,.25)">
+        <div class="rb-l">SL Distance</div><div class="rb-v" id="tr-slv" style="color:var(--red)">—</div><div class="rb-s" id="tr-sls">kein SL</div>
+      </div>
+      <div class="rb" style="background:rgba(0,229,160,.08);border:1px solid rgba(0,229,160,.25)">
+        <div class="rb-l">TP Distance</div><div class="rb-v" id="tr-tpv" style="color:var(--green)">—</div><div class="rb-s" id="tr-tps">kein TP</div>
+      </div>
+      <div class="rb" style="background:rgba(59,158,255,.08);border:1px solid rgba(59,158,255,.25)">
+        <div class="rb-l">Risk/Reward</div><div class="rb-v" id="tr-rrv" style="color:var(--muted)">—</div><div class="rb-s" id="tr-rrs">SL+TP nötig</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- pnl -->
+  <div id="tr-pnl" class="card hidden">
+    <div class="sh"><span>Profit &amp; Loss</span></div>
+    <div class="pnlrow">
+      <div class="pnlbox" style="background:rgba(255,69,96,.08);border:1px solid rgba(255,69,96,.25)">
+        <div class="pnl-l">Max Loss (SL hit)</div><div class="pnl-v" id="tr-lv" style="color:var(--red)">—</div><div class="pnl-s" id="tr-ls"></div>
+      </div>
+      <div class="pnlbox" style="background:rgba(0,229,160,.08);border:1px solid rgba(0,229,160,.25)">
+        <div class="pnl-l">Max Profit (TP hit)</div><div class="pnl-v" id="tr-pv" style="color:var(--green)">—</div><div class="pnl-s" id="tr-ps"></div>
+      </div>
+    </div>
+    <div id="tr-bar" class="barwrap hidden">
+      <div class="bar"><div class="bar-r" id="br"></div><div class="bar-g" id="bg"></div></div>
+      <div class="bar-lb">
+        <span id="bl-l" style="color:var(--red)">—</span>
+        <span id="bl-e" style="color:var(--blue)">Entry</span>
+        <span id="bl-p" style="color:var(--green)">—</span>
+      </div>
+    </div>
+    <div class="ibrow">
+      <div class="ib" style="background:rgba(255,200,43,.07);border:1px solid rgba(255,200,43,.25)">
+        <div class="ib-l">Liquidation Price</div><div class="ib-v" id="tr-lqv" style="color:var(--yellow)">—</div><div class="ib-s" id="tr-lqs"></div>
+      </div>
+      <div class="ib" style="background:var(--surf2);border:1px solid var(--border)">
+        <div class="ib-l">Leverage</div><div class="ib-v" id="tr-lvd" style="color:var(--text)">1×</div><div class="ib-s">position / margin</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tr-ph" class="ph">
+    <div class="ph-i">𝑓</div>
+    <div class="ph-t">Entry-Preis + SL oder TP eingeben<br>um Ergebnisse zu sehen</div>
+  </div>
+
+</div><!-- /tr -->
+</main>
+
+<!-- tab bar -->
+<nav class="tabbar">
+  <button id="tb-bf" class="tbb on" onclick="switchTab('bf')">
+    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"/></svg>
+    BitFunded
+  </button>
+  <button id="tb-tr" class="tbb" onclick="switchTab('tr')">
+    <svg viewBox="0 0 24 24"><path d="M3.5 18.49l6-6.01 4 4L22 6.92l-1.41-1.41-7.09 7.97-4-4L2 16.99z"/></svg>
+    Trade P&amp;L
+  </button>
+</nav>
+</div><!-- /app -->
+
+<script>
+// ── data ─────────────────────────────────────────────────────────
+const PLANS=[
+  {name:'One Step',stages:[
+    {name:'Challenge',profitPct:10,maxDDPct:6, dailyDDPct:4,minDays:5,payout:80},
+    {name:'Funded',   profitPct:0, maxDDPct:6, dailyDDPct:4,minDays:0,payout:80}
+  ]},
+  {name:'Two Step',stages:[
+    {name:'Stage 1',profitPct:8,maxDDPct:10,dailyDDPct:5,minDays:5,payout:0},
+    {name:'Stage 2',profitPct:5,maxDDPct:8, dailyDDPct:5,minDays:5,payout:0},
+    {name:'Funded', profitPct:0,maxDDPct:8, dailyDDPct:5,minDays:0,payout:80}
+  ]}
+];
+const SIZES=[5000,10000,15000,25000,50000,100000,150000];
+const FEE=0.0008;
+
+// ── state ─────────────────────────────────────────────────────────
+let S={planIdx:1,stageIdx:0,acctIdx:1,lev:3};
+let T={dir:'long',lev:1};
+
+const plan =()=> PLANS[S.planIdx];
+const stage=()=> plan().stages[Math.min(S.stageIdx,plan().stages.length-1)];
+const acct =()=> SIZES[S.acctIdx];
+
+// ── calc BF ───────────────────────────────────────────────────────
+function calcBF(st,ac,bal,pnl,rPct,slPct,lev){
+  const r={};
+  r.pt=ac*st.profitPct/100; r.dd=ac*st.maxDDPct/100; r.dl=ac*st.dailyDDPct/100; r.mb=ac-r.dd;
+  r.prg=r.pt>0?Math.max(0,(bal-ac)/r.pt*100):0;
+  r.buf=Math.max(0,bal-r.mb);
+  r.bufPct=r.dd>0?Math.min(100,r.buf/r.dd*100):0;
+  const dLoss=Math.min(0,pnl);
+  r.dLeft=Math.max(0,r.dl+pnl);
+  r.dUsedPct=r.dl>0?Math.min(100,Math.abs(dLoss)/r.dl*100):0;
+  r.dLeftPct=r.dl>0?Math.min(100,r.dLeft/r.dl*100):0;
+  const mx=Math.max(0,bal)*rPct/100;
+  r.risk=Math.max(0,Math.min(mx,r.dLeft,r.buf));
+  r.capDay=r.dLeft>0&&r.risk<mx&&r.dLeft<=r.buf;
+  r.capDd =r.buf >0&&r.risk<mx&&r.buf <r.dLeft;
+  const sf=slPct/100;
+  r.margin=sf>0?r.risk/(lev*(sf+FEE)):0;
+  r.pos=r.margin*lev; r.slE=r.pos*sf; r.fee=FEE*r.pos; r.slI=r.slE+r.fee;
+  r.tDay=r.slI>0?Math.floor(r.dLeft/r.slI):0;
+  r.tDd =r.slI>0?Math.floor(r.buf /r.slI):0;
+  return r;
+}
+
+// ── calc trade ───────────────────────────────────────────────────
+function calcTr(en,sl,tp,mg,lev,dir){
+  const r={w:[]},isL=dir==='long';
+  if(mg>0)r.pos=mg*lev;
+  if(sl>0){r.slPts=sl-en;r.slPct=r.slPts/en*100}
+  if(tp>0){r.tpPts=tp-en;r.tpPct=r.tpPts/en*100}
+  if(r.slPct!=null&&r.tpPct!=null){const sa=Math.abs(r.slPct),ta=Math.abs(r.tpPct);r.rr=sa>0?ta/sa:null}
+  if(sl>0){
+    if(isL&&sl>=en)r.w.push('⚠️ SL liegt bei/über Entry — für Long muss SL unter Entry sein.');
+    if(!isL&&sl<=en)r.w.push('⚠️ SL liegt bei/unter Entry — für Short muss SL über Entry sein.');
+  }
+  if(tp>0){
+    if(isL&&tp<=en)r.w.push('⚠️ TP liegt bei/unter Entry — für Long muss TP über Entry sein.');
+    if(!isL&&tp>=en)r.w.push('⚠️ TP liegt bei/über Entry — für Short muss TP unter Entry sein.');
+  }
+  if(r.rr!=null&&r.rr<1)r.w.push('⚠️ R:R unter 1 — Reward kleiner als Risk.');
+  if(r.pos>0){
+    if(r.slPct!=null)r.loss=-(r.pos*Math.abs(r.slPct)/100);
+    if(r.tpPct!=null){const ok=isL?tp>en:tp<en;r.profit=ok?+(r.pos*Math.abs(r.tpPct)/100):-(r.pos*Math.abs(r.tpPct)/100)}
+    r.liq=isL?en*(1-1/lev)*.99:en*(1+1/lev)*1.01;
+    r.liqD=(r.liq-en)/en*100;
+  }
+  return r;
+}
+
+// ── formatters ────────────────────────────────────────────────────
+const f2=(n,d=2)=>Math.abs(n).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fD=(n,d=2)=>'$'+f2(n,d);
+const fU=(n,d=2)=>(n>=0?'+':'−')+'$'+f2(n,d);
+const fP=n=>(n>=0?'+':'')+n.toFixed(2)+'%';
+const fPt=n=>(n>=0?'+':'')+n.toFixed(2)+' pts';
+
+// ── dom helpers ───────────────────────────────────────────────────
+const $=id=>document.getElementById(id);
+const tx=(id,v)=>{const e=$(id);if(e)e.textContent=v};
+const tc=(id,v,c)=>{const e=$(id);if(e){e.textContent=v;e.style.color=c}};
+const sh=(id,v)=>{const e=$(id);if(e)e.classList.toggle('hidden',!v)};
+const pf=(id,pct)=>{const e=$(id);if(e)e.style.width=Math.min(100,Math.max(0,pct))+'%'};
+
+// ── dropdowns ─────────────────────────────────────────────────────
+function togDd(id){
+  const el=$(id),wasOpen=el.classList.contains('open');
+  document.querySelectorAll('.dd.open').forEach(d=>d.classList.remove('open'));
+  if(!wasOpen)el.classList.add('open');
+}
+document.addEventListener('click',e=>{if(!e.target.closest('.dd'))document.querySelectorAll('.dd.open').forEach(d=>d.classList.remove('open'))});
+
+// ── BF UI ─────────────────────────────────────────────────────────
+function buildStageDd(){
+  const m=$('dd-st-m');m.innerHTML='';
+  plan().stages.forEach((s,i)=>{
+    const b=document.createElement('button');
+    b.className='dd-opt'+(i===S.stageIdx?' sel':'');
+    b.textContent=s.name;
+    b.onclick=()=>{S.stageIdx=i;updateStageLbl();$('dd-st').classList.remove('open');bfCalc()};
+    m.appendChild(b);
+  });
+  updateStageLbl();
+}
+function updateStageLbl(){
+  tx('st-lbl',stage().name);
+  $('dd-st-m').querySelectorAll('.dd-opt').forEach((b,i)=>b.classList.toggle('sel',i===S.stageIdx));
+}
+
+function buildAcctDd(){
+  const m=$('dd-ac-m');
+  SIZES.forEach((sz,i)=>{
+    const b=document.createElement('button');
+    b.className='dd-opt'+(i===S.acctIdx?' sel':'');
+    b.textContent=fD(sz,0);
+    b.onclick=()=>{
+      S.acctIdx=i;
+      $('bf-bal').value=String(Math.round(acct()));
+      tx('ac-lbl',fD(acct(),0));
+      $('dd-ac-m').querySelectorAll('.dd-opt').forEach((b2,j)=>b2.classList.toggle('sel',j===i));
+      $('dd-ac').classList.remove('open');
+      bfCalc();
+    };
+    m.appendChild(b);
+  });
+  tx('ac-lbl',fD(acct(),0));
+}
+
+function setPlan(idx){
+  S.planIdx=idx;S.stageIdx=0;
+  $('planseg').querySelectorAll('button').forEach((b,i)=>b.classList.toggle('on',i===idx));
+  buildStageDd();bfCalc();
+}
+
+function setLBf(lev){
+  S.lev=lev;
+  document.querySelectorAll('.levbtn').forEach(b=>b.classList.toggle('on',+b.dataset.l===lev));
+  bfCalc();
+}
+
+function bfCalc(){
+  const bal=parseFloat($('bf-bal').value)||acct();
+  const pnl=parseFloat($('bf-pnl').value)||0;
+  const rsk=parseFloat($('bf-rsk').value)||0.25;
+  const slp=parseFloat($('bf-sl').value)||7;
+  const st=stage(),ac=acct();
+  const r=calcBF(st,ac,bal,pnl,rsk,slp,S.lev);
+  const ok=slp>0;
+
+  tc('r-pt',fD(r.pt,0),'var(--green)');tx('r-pts',st.profitPct+'% of start');
+  tc('r-dd',fD(r.dd,0),'var(--red)');  tx('r-dds',st.maxDDPct+'% of start');
+  tc('r-dl',fD(r.dl,0),'var(--yellow)');tx('r-dls',st.dailyDDPct+'% fixed');
+  tx('r-mb',fD(r.mb,0));
+  tx('r-md',st.minDays>0?st.minDays+'d':'—');
+  tc('r-pay',st.payout>0?st.payout+'%':'—','var(--blue)');
+  tx('r-pays',st.payout>0?'of sim. profit':'challenge stage');
+
+  sh('al-day',r.capDay);sh('al-dd',r.capDd);
+
+  tc('o-rsk',fD(r.risk),r.capDay?'var(--yellow)':'var(--green)');
+  tc('o-mar',ok?fD(r.margin):'—','var(--blue)');
+  tx('o-pos',ok?fD(r.pos,0):'—');
+  tc('o-fee',ok?fD(r.fee):'—','var(--muted)');
+  tc('o-sle',ok?fD(r.slE):'—','var(--yellow)');
+  tc('o-sli',ok?fD(r.slI):'—',ok?(r.slI>r.risk?'var(--red)':'var(--green)'):'var(--text)');
+  tc('o-trd',String(r.tDay),'var(--yellow)');
+  tc('o-tdd',String(r.tDd),'var(--red)');
+
+  pf('pf1',r.prg);pf('pf2',r.dUsedPct);pf('pf3',r.bufPct);pf('pf4',r.dLeftPct);
+  tc('pv1',r.prg.toFixed(1)+'%','var(--green)');
+  tc('pv2',r.dUsedPct.toFixed(1)+'%','var(--yellow)');
+  tc('pv3',fD(r.buf),'var(--accent)');
+  tc('pv4',fD(r.dLeft),'var(--blue)');
+}
+
+// ── trade UI ──────────────────────────────────────────────────────
+function setDir(dir){
+  T.dir=dir;
+  $('btn-lo').classList.toggle('on',dir==='long');
+  $('btn-sh').classList.toggle('on',dir==='short');
+  trCalc();
+}
+
+function setLTr(lev){
+  T.lev=lev;
+  tx('lv-lbl',lev+'×');tx('tr-lvd',lev+'×');
+  $('dd-lv-m').querySelectorAll('.dd-opt').forEach((b,i)=>b.classList.toggle('sel',i+1===lev));
+  $('dd-lv').classList.remove('open');
+  trCalc();
+}
+
+function trCalc(){
+  const en=parseFloat($('tr-en').value)||0;
+  const sl=parseFloat($('tr-sl').value)||0;
+  const tp=parseFloat($('tr-tp').value)||0;
+  const mg=parseFloat($('tr-mg').value)||0;
+
+  // input borders
+  ['tr-en','tr-sl','tr-tp'].forEach(id=>$( id).classList.remove('vr','vg','vb'));
+  if(en>0)$('tr-en').classList.add('vb');
+  if(sl>0)$('tr-sl').classList.add('vr');
+  if(tp>0)$('tr-tp').classList.add('vg');
+
+  // position size
+  if(mg>0){sh('tr-posrow',true);tx('tr-posv',fD(mg*T.lev,0))}
+  else sh('tr-posrow',false);
+
+  if(!en||(sl<=0&&tp<=0)){
+    sh('tr-ph',true);sh('tr-warn',false);sh('tr-dist',false);sh('tr-pnl',false);return;
+  }
+  sh('tr-ph',false);
+  const r=calcTr(en,sl,tp,mg,T.lev,T.dir);
+
+  // warnings
+  if(r.w.length){sh('tr-warn',true);$('tr-warn').innerHTML=r.w.map(w=>`<p>${w}</p>`).join('')}
+  else sh('tr-warn',false);
+
+  // distances
+  sh('tr-dist',true);
+  const slOk=T.dir==='long'?sl<en:sl>en;
+  const tpOk=T.dir==='long'?tp>en:tp<en;
+  tc('tr-slv',r.slPct!=null?fP(r.slPct):'—',r.slPct!=null?(slOk?'var(--red)':'var(--yellow)'):'var(--muted)');
+  tx('tr-sls',r.slPts!=null?fPt(r.slPts):'kein SL');
+  tc('tr-tpv',r.tpPct!=null?fP(r.tpPct):'—',r.tpPct!=null?(tpOk?'var(--green)':'var(--yellow)'):'var(--muted)');
+  tx('tr-tps',r.tpPts!=null?fPt(r.tpPts):'kein TP');
+  const rc=r.rr==null?'var(--muted)':r.rr>=2?'var(--green)':r.rr>=1?'var(--blue)':'var(--red)';
+  tc('tr-rrv',r.rr!=null?'1 : '+r.rr.toFixed(2):'—',rc);
+  tx('tr-rrs',r.rr==null?'SL+TP nötig':r.rr>=2?'✅ Sehr gut':r.rr>=1?'Akzeptabel':'❌ Schlecht');
+
+  // pnl
+  if(mg>0&&r.pos>0){
+    sh('tr-pnl',true);
+    tx('tr-lv',r.loss!=null?fU(r.loss):'—');
+    tx('tr-ls',r.loss!=null&&mg>0?Math.abs(r.loss/mg*100).toFixed(1)+'% of margin':'');
+    tc('tr-pv',r.profit!=null?fU(r.profit):'—',r.profit!=null&&r.profit>=0?'var(--green)':'var(--red)');
+    tx('tr-ps',r.profit!=null&&mg>0?Math.abs(r.profit/mg*100).toFixed(1)+'% of margin':'');
+    if(r.loss!=null&&r.profit!=null){
+      sh('tr-bar',true);
+      const tot=Math.abs(r.loss)+Math.abs(r.profit);
+      $('br').style.flex=tot>0?Math.abs(r.loss)/tot:.5;
+      $('bg').style.flex=tot>0?Math.abs(r.profit)/tot:.5;
+      tx('bl-l',fU(r.loss));tx('bl-e','Entry: '+fD(en));tx('bl-p',fU(r.profit));
+    }else sh('tr-bar',false);
+    tx('tr-lqv',r.liq!=null?fD(r.liq):'—');
+    tx('tr-lqs',r.liqD!=null?r.liqD.toFixed(2)+'% from entry (est.)':'');
+    tx('tr-lvd',T.lev+'×');
+  }else sh('tr-pnl',false);
+}
+
+// ── tab switch ────────────────────────────────────────────────────
+function switchTab(t){
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tbb').forEach(b=>b.classList.remove('on'));
+  $(t).classList.add('on');
+  $('tb-'+t).classList.add('on');
+  $('ttl').textContent=t==='bf'?'BitFunded Calculator':'Trade P&L';
+}
+
+// ── init ──────────────────────────────────────────────────────────
+buildStageDd();
+buildAcctDd();
+setLBf(3);
+$('bf-bal').value='10000';
+$('bf-pnl').value='0';
+$('bf-rsk').value='0.25';
+$('bf-sl').value='7';
+bfCalc();
+
+if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+</script>
+</body>
+</html>
